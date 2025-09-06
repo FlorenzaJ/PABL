@@ -24,6 +24,7 @@ import java.util.List;
 
 import edu.uph.m23si1.aplikasipertama.api.ApiResponse;
 import edu.uph.m23si1.aplikasipertama.api.ApiService;
+import edu.uph.m23si1.aplikasipertama.model.Kabupaten;
 import edu.uph.m23si1.aplikasipertama.model.Krs;
 import edu.uph.m23si1.aplikasipertama.model.KrsDetail;
 import edu.uph.m23si1.aplikasipertama.model.Mahasiswa;
@@ -42,13 +43,16 @@ import retrofit2.converter.gson.GsonConverterFactory;
 public class RegisterActivity extends AppCompatActivity {
     Button btnRegister;
     EditText edtName;
-    Spinner sprProvinsi;
+    Spinner sprProvinsi, sprKabupaten;
     SharedPreferences sharedPref;
     SharedPreferences.Editor editor;
 
     List<Provinsi> provinsiList = new ArrayList<>();
-    ArrayAdapter<String> adapter;
+    List<Kabupaten> kabupatenList = new ArrayList<>();
+    ArrayAdapter<String> adapterProvinsi, adapterKabupaten;
     List<String> namaProvinsi = new ArrayList<>();
+    List<String> namaKabupaten = new ArrayList<>();
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -70,51 +74,85 @@ public class RegisterActivity extends AppCompatActivity {
         Realm.setDefaultConfiguration(config);
         //initData();
 
-        sprProvinsi= findViewById(R.id.sprProvinsi);
-        adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item,namaProvinsi);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_item);
-        sprProvinsi.setAdapter(adapter);
+        sprProvinsi = findViewById(R.id.sprProvinsi);
+        sprKabupaten = findViewById(R.id.sprKabupaten);
+
+        adapterProvinsi = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, namaProvinsi);
+        adapterProvinsi.setDropDownViewResource(android.R.layout.simple_spinner_item);
+        sprProvinsi.setAdapter(adapterProvinsi);
+
+        adapterKabupaten = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, namaKabupaten);
+        adapterKabupaten.setDropDownViewResource(android.R.layout.simple_spinner_item);
+        sprKabupaten.setAdapter(adapterKabupaten);
 
         //setup retrofit
         Retrofit retrofit = new Retrofit.Builder()
                 .baseUrl("https://wilayah.id")
                 .addConverterFactory(GsonConverterFactory.create())
                 .build();
-
         ApiService apiService = retrofit.create(ApiService.class);
 
-        //panggil API
-        apiService.getProvinces().enqueue(new Callback<ApiResponse>() {
+        //panggil API untuk provinsi
+        apiService.getProvinces().enqueue(new Callback<ApiResponse<Provinsi>>(){
             @Override
-            public void onResponse(Call<ApiResponse> call, Response<ApiResponse> response) {
-                if(response.isSuccessful() && response.body()!=null){
+            public void onResponse(Call<ApiResponse<Provinsi>> call, Response<ApiResponse<Provinsi>> response) {
+                if (response.isSuccessful() && response.body() != null) {
                     provinsiList = response.body().getData();
                     namaProvinsi.clear();
-                    for(Provinsi p : provinsiList){
+                    for (Provinsi p : provinsiList) {
                         namaProvinsi.add(p.getName());
                     }
-
-                    adapter.notifyDataSetChanged();
-
-                    sprProvinsi.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-                        @Override
-                        public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                            Provinsi selected = provinsiList.get(position);
-                            Toast.makeText(RegisterActivity.this,
-                                    "Kode : "+ selected.getCode()+ " Nama Provinsi : "+ selected.getName(),
-                                    Toast.LENGTH_LONG).show();
-                        }
-
-                        @Override
-                        public void onNothingSelected(AdapterView<?> parent) {
-                        }
-                    });
+                    adapterProvinsi.notifyDataSetChanged();
                 }
+            }
+            @Override
+            public void onFailure(Call<ApiResponse<Provinsi>> call, Throwable t) {
+                Toast.makeText(RegisterActivity.this, "Gagal : " + t.getMessage(), Toast.LENGTH_LONG).show();
+            }
+        });
+
+        sprProvinsi.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                Provinsi selectedProvinsi = provinsiList.get(position);
+                String kodeProvinsi = selectedProvinsi.getCode();
+                Toast.makeText(RegisterActivity.this,
+                        "Kode : " + selectedProvinsi.getCode() + " Nama Provinsi : " + selectedProvinsi.getName(),
+                        Toast.LENGTH_LONG).show();
+
+                apiService.getRegencies(kodeProvinsi).enqueue(new Callback<ApiResponse<Kabupaten>>(){
+                    @Override
+                    public void onResponse(Call<ApiResponse<Kabupaten>> call, Response<ApiResponse<Kabupaten>> response) {
+                        if (response.isSuccessful() && response.body() != null) {
+                            kabupatenList = response.body().getData();
+                            namaKabupaten.clear();
+                            for (Kabupaten k : kabupatenList) {
+                                namaKabupaten.add(k.getName());
+                            }
+                            adapterKabupaten.notifyDataSetChanged();
+                            sprKabupaten.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+                                @Override
+                                public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                                    Kabupaten selectedKabupaten = kabupatenList.get(position);
+                                    Toast.makeText(RegisterActivity.this,
+                                            "Kode : " + selectedKabupaten.getCode() + " Nama Kabupaten : " + selectedKabupaten.getName(),
+                                            Toast.LENGTH_LONG).show();
+                                }
+                                @Override
+                                public void onNothingSelected(AdapterView<?> parent) {
+                                }
+                            });
+                        }
+                    }
+                    @Override
+                    public void onFailure(Call<ApiResponse<Kabupaten>> call, Throwable t) {
+                        Toast.makeText(RegisterActivity.this, "Gagal : " + t.getMessage(), Toast.LENGTH_LONG).show();
+                    }
+                });
             }
 
             @Override
-            public void onFailure(Call<ApiResponse> call, Throwable t) {
-                Toast.makeText(RegisterActivity.this,"Gagal : "+ t.getMessage(), Toast.LENGTH_LONG).show();
+            public void onNothingSelected(AdapterView<?> parent) {
             }
         });
 
